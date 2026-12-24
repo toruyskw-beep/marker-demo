@@ -203,6 +203,13 @@ const samples=[
   items[q.id]={formula,answer,marks,log:marks.map(m=>event("marked",q,m,name)).concat(event("answered",q,{answer,formula},name))}});
   return{name,items}});
 
+/* 児童Aの3問め：一度まちがえて、自分でなおした例 */
+{const q=QS[2],n="児童A",r=samples[0].items.q3,line=(p,t)=>{const[a,b]=span(q,t);return event("marked",q,{pen:p,start:a,end:b},n)};
+ r.log=[line("know","12km"),line("know","40分"),event("answered",q,{formula:"12÷40",answer:"0.3"},n),event("reopened",q,{},n),
+  line("ask","1時間に何km"),event("answered",q,{formula:r.formula,answer:r.answer},n)]}
+/* 答えを出したあとで、ちがう答えになおしていれば、最初の答えを返す */
+const firstTry=r=>{const a=r.log.filter(o=>o.verb==="answered");return a.length>1&&parseAnswer(a[0].result.answer)!==parseAnswer(r.answer)?a[0].result.answer:""};
+
 /* ===== 描画 ===== */
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -268,7 +275,7 @@ function teacher(){
   if(pick>=all.length)pick=0;
   $("list").replaceChildren(...all.map((p,i)=>{
     const s=summary(p),b=el("button","",p.name+"　"+QS.map(q=>p.items[q.id]?(judge(q,p.items[q.id]).ok?"○":"×"):"−").join(" "));
-    b.append(el("small","",s.short||"まちがいなし"));b.setAttribute("aria-current",i===pick);
+    b.append(el("small","",s.short||(QS.some(q=>p.items[q.id]&&firstTry(p.items[q.id]))?"自分でなおして正解":"まちがいなし")));b.setAttribute("aria-current",i===pick);
     b.onclick=()=>{pick=i;pq=0;teacher();$("list").querySelectorAll("button")[i].focus()};
     const li=el("li");li.append(b);return li}));
   const p=all[pick],s=summary(p),d=$("detail"),tabs=el("div","tabs"),q=QS[pq],r=p.items[q.id];
@@ -282,6 +289,7 @@ function teacher(){
     paint(t,q,toState(q,r.marks),false);
     lg.append(el("span","ask","きかれていること"),el("span","know","わかっていること"));
     res.append(el("strong","",j.text));if(j.tail)res.append(el("p","",j.tail));
+    if(firstTry(r))res.append(el("p","","一度「"+firstTry(r)+q.unit+"」と答えてから、自分で答えをなおしています。"));
     j.why.forEach(w=>ul.append(el("li","",w)));
     const ol=el("ol","why");r.log.forEach(o=>ol.append(el("li","",say(o,q))));
     det.append(el("summary","","考えた順番を見る"),ol);
