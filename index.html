@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>線をひいて考えよう（試作）</title>
+<style>
+:root{
+  --ink:#1d2b3a; --sub:#56677a; --line:#cfd8e1; --paper:#ffffff; --desk:#e9eef3;
+  --ask:#c2255c; --ask-bg:#ffdce8; --know:#1462a8; --know-bg:#d3e8fb; --go:#1d6b4f;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);line-height:1.7;
+  font-family:"UD デジタル 教科書体 N-R","UD Digi Kyokasho N-R","BIZ UDPGothic","Hiragino Maru Gothic ProN","Yu Gothic","Noto Sans CJK JP",sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+[hidden]{display:none!important}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;
+  padding:10px 20px;background:var(--ink);color:#fff}
+header p{margin:0;font-size:14px}
+.views{display:flex;gap:6px}
+.views button{background:transparent;color:#fff;border:1px solid #8fa1b3;border-radius:6px;padding:6px 14px}
+.views button[aria-pressed=true]{background:#fff;color:var(--ink);border-color:#fff}
+main{max-width:1040px;margin:0 auto;padding:24px 16px 48px}
+.sheet{background:var(--paper);border:1px solid var(--line);padding:24px clamp(16px,4vw,44px) 32px}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:18px;margin:0 0 8px} h3{font-size:16px;margin:20px 0 4px}
+p{margin:0 0 8px}
+.pens{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.pens button{background:#fff;border:2px solid var(--line);border-radius:8px;padding:8px 16px;min-height:48px}
+.pens button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.problem{font-size:clamp(22px,3.4vw,30px);line-height:2.3;margin:0;padding:8px 0}
+.problem.live{touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.ask{background:var(--ask-bg);text-decoration:underline wavy var(--ask) 2px;text-underline-offset:.32em}
+.know{background:var(--know-bg);text-decoration:underline solid var(--know) 3px;text-underline-offset:.32em}
+.answer{display:grid;gap:14px;margin:20px 0;border-top:1px solid var(--line);padding-top:20px}
+.answer label{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:20px}
+.answer b{min-width:4em;font-weight:normal}
+.answer input{border:2px solid var(--sub);border-radius:6px;padding:8px 12px;font-size:22px;width:9em}
+.answer input#formula{width:min(16em,100%)}
+.main{background:var(--go);color:#fff;border:0;border-radius:8px;padding:12px 28px;font-size:18px;min-height:48px}
+.plain{background:#fff;border:1px solid var(--sub);border-radius:8px;padding:10px 18px;min-height:44px}
+.note{color:var(--sub);font-size:14px} .err{color:#a61b1b;min-height:1.7em}
+.teacher{display:grid;grid-template-columns:290px 1fr;gap:20px;align-items:start}
+.list{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--line)}
+.list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 14px}
+.list li:last-child button{border-bottom:0}
+.list button[aria-current=true]{background:var(--ink);color:#fff}
+.list small{display:block}
+.teacher .problem{font-size:20px;line-height:2.1}
+.result{border:2px solid var(--ink);padding:12px 16px;margin:16px 0}
+.result strong{font-size:19px}
+ul.why{margin:0;padding-left:1.3em}
+.legend span{margin-right:1.2em}
+pre{overflow:auto;background:#f4f6f8;padding:12px;font-size:12px;line-height:1.5}
+@media(max-width:760px){.teacher{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <p>試作版。先生の画面の児童A〜Gは架空の記録です。</p>
+  <nav class="views" aria-label="画面の切りかえ">
+    <button id="toChild" aria-pressed="true">子どもの画面</button>
+    <button id="toTeacher" aria-pressed="false">先生の画面</button>
+  </nav>
+</header>
+<main>
+  <section id="child" class="sheet">
+    <h1>線をひいて考えよう</h1>
+    <p>ペンをえらんで、文の上を指やマウスでなぞりましょう。</p>
+    <div class="pens" role="group" aria-label="ペン">
+      <button data-pen="ask" aria-pressed="true"><span class="ask">きかれていること</span></button>
+      <button data-pen="know" aria-pressed="false"><span class="know">わかっていること</span></button>
+      <button data-pen="erase" aria-pressed="false">消しゴム</button>
+      <button id="clear">線をぜんぶ消す</button>
+    </div>
+    <p id="problem" class="problem live"></p>
+    <form id="form" class="answer" novalidate>
+      <label><b>式</b><input id="formula" autocomplete="off" maxlength="40"></label>
+      <label><b>答え</b><input id="answer" inputmode="decimal" autocomplete="off" maxlength="10">％</label>
+      <div><button class="main">答えを出す</button></div>
+      <div id="err" class="err" role="alert"></div>
+    </form>
+    <div id="done" hidden role="status">
+      <h2>答えを記録しました。</h2>
+      <p>おつかれさまでした。</p>
+      <button class="plain" id="again">もう一度やる</button>
+      <button class="plain" id="see">先生の画面で見る</button>
+    </div>
+  </section>
+  <section id="teacher" hidden>
+    <div class="teacher">
+      <ul id="list" class="list"></ul>
+      <article id="detail" class="sheet"></article>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+/* ===== 問題 ===== */
+const Q={id:"q1",text:"図書室に、本を読んでいる人が30人います。そのうち12人は5年生です。5年生は、読んでいる人全体の何％ですか。"};
+const at=s=>{const i=Q.text.indexOf(s);return [i,i+s.length]};
+const KEY={goal:at("何％"),whole:at("全体"),n30:at("30人"),n12:at("12人")};
+
+/* ===== 記録の置き場所（あとでサーバーに替えるときは、ここだけ直す） ===== */
+const store={
+  key:"marker-demo-v1",mem:null,
+  save(r){this.mem=r;try{localStorage.setItem(this.key,JSON.stringify(r))}catch(e){}},
+  load(){try{const v=localStorage.getItem(this.key);if(v)return JSON.parse(v)}catch(e){}return this.mem},
+  clear(){this.mem=null;try{localStorage.removeItem(this.key)}catch(e){}}
+};
+
+/* ===== 判定のルール ===== */
+const formulaKind=f=>{const s=String(f||"").normalize("NFKC").replace(/\s|人/g,"").replace(/[\/]/g,"÷").replace(/[−ー–]/g,"-");
+  if(/12÷30(?!\d)/.test(s))return "ok"; if(/30÷12(?!\d)/.test(s))return "swap"; if(/30-12(?!\d)/.test(s))return "rest"; return ""};
+const parseAnswer=s=>{const t=String(s||"").normalize("NFKC").replace(/[\s%,]/g,"");return /^\d+(\.\d+)?$/.test(t)?Number(t):NaN};
+const covers=(marks,range,pen)=>marks.some(m=>(!pen||m.pen===pen)&&m.start<range[1]&&m.end>range[0]);
+
+function judge(r){
+  const a=parseAnswer(r.answer),f=formulaKind(r.formula),m=r.marks;
+  const goal=covers(m,KEY.goal,"ask"),whole=covers(m,KEY.whole),n=covers(m,KEY.n30)&&covers(m,KEY.n12);
+  const why=[];
+  if(!m.length)why.push("線は引いていません。線がないことだけでは、読めていないとは言えません。");
+  else{
+    why.push(goal?"「何％」に、きかれていることの線があります。":"「何％」に、きかれていることの線がありません。");
+    why.push(whole?"「全体」（もとにする量）に線があります。":"「全体」（もとにする量）に線がありません。");
+    why.push(n?"30人と12人の両方に線があります。":"30人と12人の、両方または片方に線がありません。");
+  }
+  if(a===40)return{ok:true,kind:"正解",text:"正解です。",why,ask:"どこを見て、もとにする量を決めたの？"};
+  let kind="",reason="";
+  if(f==="swap"){kind="関係の読み取り";reason="式が30÷12で、もとにする量とくらべる量が入れかわっています。"}
+  else if(f==="ok"){kind="計算";reason="式は12÷30で合っています。計算か、百分率に直すところでまちがえたようです。"}
+  else if(f==="rest"){kind="問いの読み取り";reason="式が30−12で、5年生ではない人の数を求めています。"}
+  else if(a===250||a===2.5){kind="関係の読み取り";reason="答えが、30÷12と計算したときの値です。"}
+  else if(a===18||a===60){kind="問いの読み取り";reason="答えが、5年生ではない人の"+(a===18?"人数":"割合")+"と同じです。"}
+  else if(a===0.4||a===4||a===400){kind="計算";reason="0.4を百分率に直すところでまちがえたようです。"}
+  if(!kind)return{ok:false,kind:"",text:"この答えと線だけでは、つまずきの場所は分かりません。",why,ask:"どうやって考えたか、教えてくれる？"};
+  why.unshift(reason);
+  let tail="";
+  if(m.length){
+    if(kind==="関係の読み取り")tail=whole?"「全体」には気づいています。式にするときに入れかわったのかもしれません。":"線の引き方も、この見方と合っています。";
+    if(kind==="問いの読み取り")tail=goal?"ただし「何％」には線があります。答えを書くときに取りちがえたのかもしれません。":"線の引き方も、この見方と合っています。";
+    if(kind==="計算")tail=goal&&whole&&n?"線からは、文の読み取りはできているように見えます。":"線だけでは、読み取りができているかまでは言えません。";
+  }
+  const ask={"関係の読み取り":"『何％』は、何をもとにした割合かな？","問いの読み取り":"この問題は、何を答えればいいのかな？","計算":"0.4は、百分率だと何％かな？"}[kind];
+  return{ok:false,kind,text:"「"+kind+"」でつまずいたのかもしれません。",tail,why,ask};
+}
+
+/* ===== 架空の記録 ===== */
+const mk=(pen,s)=>{const [a,b]=at(s);return{pen,start:a,end:b}};
+const N=[mk("know","30人"),mk("know","12人")];
+const samples=[
+ ["児童A","12÷30","40",[mk("ask","全体の何％"),...N]],
+ ["児童B","30÷12","250",[mk("ask","何％ですか"),...N]],
+ ["児童C","30−12","18",[mk("know","30人います"),mk("know","12人は5年生")]],
+ ["児童D","12÷30","0.4",[mk("ask","読んでいる人全体の何％"),...N]],
+ ["児童E","12÷30","40",[]],
+ ["児童F","30÷12","250",[mk("ask","全体の何％ですか"),...N]],
+ ["児童G","","36",[mk("know","図書室")]]
+].map(([name,formula,answer,marks])=>({name,formula,answer,marks,log:marks.map(m=>event("marked",m,name)).concat(event("answered",{answer,formula},name))}));
+function event(verb,d,actor,time){
+  const o={actor:actor||"いま答えた人",verb,object:Q.id};
+  if(d.pen)Object.assign(o,{pen:d.pen,start:d.start,end:d.end,text:Q.text.slice(d.start,d.end)});
+  if("answer" in d)o.result={answer:d.answer,formula:d.formula};
+  if(time)o.timestamp=time; return o;
+}
+
+/* ===== 描画 ===== */
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function paint(box,state,live){
+  box.replaceChildren();let run=null,cur;
+  [...Q.text].forEach((ch,i)=>{
+    const p=state[i]||"";
+    if(!run||p!==cur){run=el("span",p);box.append(run);cur=p}
+    if(live){const c=el("span","",ch);c.dataset.i=i;run.append(c)}else run.append(ch);
+  });
+}
+const toState=marks=>{const s=Array(Q.text.length).fill("");marks.forEach(m=>s.fill(m.pen,m.start,m.end));return s};
+const toMarks=s=>{const r=[];s.forEach((p,i)=>{const l=r[r.length-1];if(!p)return;if(l&&l.pen===p&&l.end===i)l.end++;else r.push({pen:p,start:i,end:i+1})});return r};
+
+/* ===== 子どもの画面 ===== */
+let pen="ask",state=toState([]),before=null,from=-1,to=-1,log=[];
+const box=$("problem");
+paint(box,state,true);
+function charAt(x,y){
+  let best=-1,d=1e9;
+  for(const c of box.querySelectorAll("[data-i]")){const r=c.getBoundingClientRect();
+    const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom),v=dx+dy*4;
+    if(v<d){d=v;best=+c.dataset.i}}
+  return best;
+}
+const locked=()=>!$("done").hidden;
+function drag(){state=before.slice();state.fill(pen==="erase"?"":pen,Math.min(from,to),Math.max(from,to)+1);paint(box,state,true)}
+box.addEventListener("pointerdown",e=>{if(locked()||e.button||from>=0)return;e.preventDefault();box.setPointerCapture(e.pointerId);
+  before=state.slice();from=to=charAt(e.clientX,e.clientY);drag()});
+box.addEventListener("pointermove",e=>{if(from<0)return;const i=charAt(e.clientX,e.clientY);if(i!==to){to=i;drag()}});
+box.addEventListener("pointerup",()=>{if(from<0)return;
+  log.push(event(pen==="erase"?"erased":"marked",{pen,start:Math.min(from,to),end:Math.max(from,to)+1},"",new Date().toISOString()));from=-1});
+box.addEventListener("pointercancel",()=>{if(from<0)return;state=before;from=-1;paint(box,state,true)});
+document.querySelectorAll("[data-pen]").forEach(b=>b.onclick=()=>{pen=b.dataset.pen;
+  document.querySelectorAll("[data-pen]").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+$("clear").onclick=()=>{if(locked()||!state.some(Boolean))return;state=toState([]);paint(box,state,true);
+  log.push(event("erased",{pen:"all",start:0,end:Q.text.length},"",new Date().toISOString()))};
+$("form").onsubmit=e=>{e.preventDefault();
+  const answer=$("answer").value.trim(),formula=$("formula").value.trim();
+  if(Number.isNaN(parseAnswer(answer))){$("err").textContent="答えに数字を入れてください。";$("answer").focus();return}
+  $("err").textContent="";
+  log.push(event("answered",{answer,formula},"",new Date().toISOString()));
+  store.save({name:"いま答えた人",formula,answer,marks:toMarks(state),log});
+  $("form").hidden=true;$("done").hidden=false;$("again").focus()};
+$("again").onclick=()=>{state=toState([]);log=[];paint(box,state,true);$("form").reset();$("form").hidden=false;$("done").hidden=true};
+$("see").onclick=()=>{pick=0;show("teacher")};
+
+/* ===== 先生の画面 ===== */
+let pick=0;
+function teacher(){
+  const mine=store.load(),all=(mine?[mine]:[]).concat(samples);
+  if(pick>=all.length)pick=0;
+  $("list").replaceChildren(...all.map((r,i)=>{
+    const j=judge(r),b=el("button","",(j.ok?"○ ":"× ")+r.name+"　"+r.answer+"％");
+    b.append(el("small","",j.ok?"正解":j.kind?j.kind+"かも":"分からない"));
+    b.setAttribute("aria-current",i===pick);b.onclick=()=>{pick=i;teacher();$("list").querySelectorAll("button")[i].focus()};
+    const li=el("li");li.append(b);return li}));
+  const r=all[pick],j=judge(r),d=$("detail"),p=el("p","problem"),lg=el("p","legend note");
+  paint(p,toState(r.marks),false);
+  lg.append(el("span","ask","きかれていること"),el("span","know","わかっていること"));
+  const res=el("div","result");res.append(el("strong","",j.text));if(j.tail)res.append(el("p","",j.tail));
+  const ul=el("ul","why");j.why.forEach(w=>ul.append(el("li","",w)));
+  const det=el("details"),pre=el("pre","",JSON.stringify(r.log,null,1));det.append(el("summary","","操作の記録を見る"),pre);
+  d.replaceChildren(el("h1","",r.name),p,lg,el("p","","式　"+(r.formula||"（書いていない）")),el("p","","答え　"+r.answer+"％"),res,
+    el("h3","","そう考えた理由"),ul,el("h3","","たしかめる声かけの例"),el("p","","「"+j.ask+"」"),
+    el("p","note","答えと線から機械的に出した見立てです。本人の話や、ノートとあわせて判断してください。"),det);
+  if(mine&&pick===0){const b=el("button","plain","この記録を消す");b.style.marginTop="16px";b.onclick=()=>{store.clear();teacher()};d.append(b)}
+}
+function show(v){const t=v==="teacher";$("child").hidden=t;$("teacher").hidden=!t;
+  $("toChild").setAttribute("aria-pressed",!t);$("toTeacher").setAttribute("aria-pressed",t);if(t)teacher();scrollTo(0,0)}
+$("toChild").onclick=()=>show("child");$("toTeacher").onclick=()=>show("teacher");
+</script>
+</body>
+</html>
