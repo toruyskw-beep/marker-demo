@@ -56,9 +56,9 @@ p{margin:0 0 8px}
 #done{border-top:1px solid var(--line);padding-top:20px;margin-top:20px}
 .result{border:2px solid var(--ink);padding:12px 16px;margin:16px 0}
 .result strong{font-size:19px}
-ul.why{margin:0;padding-left:1.3em}
+ul.why,ol.why{margin:0;padding-left:1.3em}
 .legend span{margin-right:1.2em}
-pre{overflow:auto;background:#f4f6f8;padding:12px;font-size:12px;line-height:1.5}
+summary{cursor:pointer;padding:8px 0}
 @media(max-width:760px){.teacher{grid-template-columns:1fr}}
 </style>
 </head>
@@ -256,6 +256,13 @@ $("see").onclick=()=>{pick=0;pq=0;show("teacher")};
 
 /* ===== 先生の画面 ===== */
 let pick=0,pq=0;
+const PEN={ask:"きかれていること",know:"わかっていること"};
+function say(o,q){
+  if(o.verb==="marked")return"「"+o.text+"」に、"+PEN[o.pen]+"の線を引いた";
+  if(o.verb==="erased")return o.pen==="all"?"線をぜんぶ消した":"「"+o.text+"」のところを消しゴムで消した";
+  if(o.verb==="reopened")return"答えをなおすことにした";
+  return(o.result.formula?"式に「"+o.result.formula+"」、":"式は書かずに、")+"答えに「"+o.result.answer+q.unit+"」と書いて出した";
+}
 function teacher(){
   const mine=store.load(),all=(mine?[mine]:[]).concat(samples);
   if(pick>=all.length)pick=0;
@@ -276,7 +283,8 @@ function teacher(){
     lg.append(el("span","ask","きかれていること"),el("span","know","わかっていること"));
     res.append(el("strong","",j.text));if(j.tail)res.append(el("p","",j.tail));
     j.why.forEach(w=>ul.append(el("li","",w)));
-    det.append(el("summary","","操作の記録を見る"),el("pre","",JSON.stringify(r.log,null,1)));
+    const ol=el("ol","why");r.log.forEach(o=>ol.append(el("li","",say(o,q))));
+    det.append(el("summary","","考えた順番を見る"),ol);
     d.append(t,lg,el("p","","式　"+(r.formula||"（書いていない）")),el("p","","答え　"+r.answer+q.unit),res,
       el("h3","",j.ok?"線のようす":"そう考えた理由"),ul,el("h3","","たしかめる声かけの例"),el("p","","「"+j.talk+"」"),
       el("p","note","答えと線から機械的に出した見立てです。本人の話や、ノートとあわせて判断してください。"),det)}
